@@ -67,3 +67,26 @@ db.despachos.find({
  executionTimeMillis: 4
  totalDocsExamined: 15
  totalKeysExamined: 21
+
+ ### d)
+
+> Status a)
+   stage: 'SORT'
+ { stage: 'COLLSCAN', nReturned: 15, executionTimeMillis: 184, totalDocsExamined: 400000, totalKeysExamined: 0 }
+
+> Status b)
+   stage: 'SORT'
+   stage: 'FETCH''
+ { stage: 'IXSCAN', nReturned: 15, executionTimeMillis: 18, totalDocsExamined: 15, totalKeysExamined: 14030 }
+
+> Status c)
+   stage: 'LIMIT'
+   stage: 'FETCH'
+ { stage: 'IXSCAN', nReturned: 15, executionTimeMillis: 4, totalDocsExamined: 15, totalKeysExamined: 21 }
+
+ > Resposta:
+
+A principal diferença está na ordem dos parâmetros da B-Tree. Na b), o peso acaba não ficado na ordem geral devido ao intervalo das datas, como consequência, o Mongo precisa rodar um SORT na memória. Já na c), como o registrado_em fica em último, o índice já vem na ordem decrescente de peso, assim não precisando do SORT.
+
+
+
