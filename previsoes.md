@@ -11,3 +11,10 @@ A consulta não possui nenhum indíce, vai ler o banco de dados inteiro até ach
 
 Ao adicionar o índice, ele vai ordenar primeira por patio, depois por carga, depois registrado_em e por fim por peso, de forma decrescente, configura como IXSCAN
 
+### c)
+
+Invertendo a ordem do parâmetro e consequentement a ordem que as informção são ordenadas, nesse caso com o peso_kg tomando prioridade sobre registrado_em:
+
+{ patio: 1, carga: 1, registrado_em: 1, peso_kg: -1 }
+{ patio: 1, carga: 1, peso_kg: -1, registrado_em: 1, }
+
