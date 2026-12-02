@@ -39,3 +39,31 @@ executionTimeMillis: 18
 totalDocsExamined: 15
 totalKeysExamined: 14030
 
+### c)
+
+Removendo índice anterior:
+
+db.despachos.dropIndex("idx_a1_filtro")
+
+Consulta com índice ESR:
+
+db.despachos.createIndex(
+  { patio: 1, carga: 1, peso_kg: -1, registrado_em: 1, },
+  { name: "idx_a1_esr" }
+)
+
+db.despachos.find({
+  patio: "P5",
+  carga: "Combustivel",
+  registrado_em: { $gte: new Date("2026-04-01") }
+}).sort({ peso_kg: -1 }).limit(15).explain("executionStats")
+
+> Status
+
+ stage: 'LIMIT'
+ stage: 'FETCH'
+ stage: 'IXSCAN'
+ nReturned: 15
+ executionTimeMillis: 4
+ totalDocsExamined: 15
+ totalKeysExamined: 21
