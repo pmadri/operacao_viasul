@@ -16,3 +16,26 @@ nReturned: 15
 executionTimeMillis: 184
 totalDocsExamined: 400000
 totalKeysExamined: 0
+
+### b)
+
+db.despachos.createIndex(
+  { patio: 1, carga: 1, registrado_em: 1, peso_kg: -1 },
+  { name: "idx_a1_ordem_filtro" }
+)
+
+db.despachos.find({
+  patio: "P5",
+  carga: "Combustivel",
+  registrado_em: { $gte: new Date("2026-04-01") }
+}).sort({ peso_kg: -1 }).limit(15).explain("executionStats")
+
+> Status 
+stage: 'IXSCAN'
+stage: 'FETCH'
+stage: 'SORT'
+nReturned: 15
+executionTimeMillis: 18
+totalDocsExamined: 15
+totalKeysExamined: 14030
+
