@@ -18,3 +18,9 @@ Invertendo a ordem do parâmetro e consequentement a ordem que as informção s�
 { patio: 1, carga: 1, registrado_em: 1, peso_kg: -1 }
 { patio: 1, carga: 1, peso_kg: -1, registrado_em: 1, }
 
+## A2
+
+Como a $nearSphere precisa obrigatoriamente ter um índice, ele vai retornar um erro pois não será possível fazer a consulta sem ele, após adicionar, deveria conseguir consultar os dados.
+
+
+
