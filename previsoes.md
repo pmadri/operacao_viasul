@@ -22,5 +22,6 @@ Invertendo a ordem do parâmetro e consequentement a ordem que as informção s�
 
 Como a $nearSphere precisa obrigatoriamente ter um índice, ele vai retornar um erro pois não será possível fazer a consulta sem ele, após adicionar, deveria conseguir consultar os dados.
 
+## A3
 
-
+O valor deve estar sendo armazenado em String, por isso nenhumr registro está sendo removido.
