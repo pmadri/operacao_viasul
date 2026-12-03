@@ -147,6 +147,31 @@ FETCH: pega o documento completo de cada posição encontrada para mostrar os da
 
 LIMIT: para assim que entregar no máximo 12 resultados.
 
+## A3
 
+1. Ver os dados e o tipo de documento de coletado_em
+
+db.telemetria.findOne()
+typeof db.telemetria.findOne().coletado_em
+db.telemetria.getIndexes()
+
+2. Comando para criar o índice TTL corretamente
+
+db.telemetria.createIndex(
+  { registrado_em: 1 },
+  { expireAfterSeconds: 3888000, name: "idx_a3_ttl_coletado_em" }
+)
+
+3. Causa Raiz
+
+> Resposta:
+
+A thread de expiração TTL do MongoDB só calcula o vencimento em campos indexados cujo valor seja do tipo BSON Date. Quando o valor é String, o MongoDB não converte texto para data e ignora o documento sem gerar erro, fazendo com que nenhum alerta antigo seja removido.
+
+4. Removendo índice:
+
+db.telemtria.dropIndex("idx_a3_ttl_coletado_em")
+
+## A4
 
 
