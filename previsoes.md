@@ -24,4 +24,8 @@ Como a $nearSphere precisa obrigatoriamente ter um índice, ele vai retornar um 
 
 ## A3
 
-O valor deve estar sendo armazenado em String, por isso nenhumr registro está sendo removido.
+O valor deve estar sendo armazenado em String, por isso nenhum registro está sendo removido.
+
+## A4
+
+Se remover _id: 0, a consulta deixa de ser coberta pelo índice, passando a refletir a leitura dos documentos na coleção.
