@@ -3,6 +3,8 @@
 ## A1
 ### a)
 
+1. Sem índice:
+
 db.despachos.find({
   patio: "P5",
   carga: "Combustivel",
@@ -18,6 +20,8 @@ totalDocsExamined: 400000
 totalKeysExamined: 0
 
 ### b)
+
+1. Com indíce: 
 
 db.despachos.createIndex(
   { patio: 1, carga: 1, registrado_em: 1, peso_kg: -1 },
@@ -41,11 +45,11 @@ totalKeysExamined: 14030
 
 ### c)
 
-Removendo índice anterior:
+1. Removendo índice anterior:
 
 db.despachos.dropIndex("idx_a1_filtro")
 
-Consulta com índice ESR:
+2. Consulta com índice ESR:
 
 db.despachos.createIndex(
   { patio: 1, carga: 1, peso_kg: -1, registrado_em: 1, },
@@ -84,9 +88,65 @@ db.despachos.find({
    stage: 'FETCH'
  { stage: 'IXSCAN', nReturned: 15, executionTimeMillis: 4, totalDocsExamined: 15, totalKeysExamined: 21 }
 
- > Resposta:
+1. Resposta:
 
 A principal diferença está na ordem dos parâmetros da B-Tree. Na b), o peso acaba não ficado na ordem geral devido ao intervalo das datas, como consequência, o Mongo precisa rodar um SORT na memória. Já na c), como o registrado_em fica em último, o índice já vem na ordem decrescente de peso, assim não precisando do SORT.
+
+## A2
+
+1. Consulta sem índice:
+
+db.despachos.find({
+  posicao: {
+    $nearSphere: {
+      $geometry: {
+        type: "Point",
+        coordinates: [-51.1690, -23.3210]
+      },
+      $maxDistance: 350
+    }
+  }
+}).limit(12)
+
+> Erro: 
+
+Uncaught:
+MongoServerError[NoQueryExecutionPlans]: error enumerating plans for query: ns=viasul.despachos limit=12Tree: GEONEAR  field=posicao maxdist=350 isNearSphere=0
+Sort: {}
+Proj: {}
+ planner returned error :: caused by :: unable to find index for $geoNear query
+
+2. Criação do índice 2dsphere e execução com .explain("executionStats")
+
+db.despachos.createIndex(
+  { posicao: "2dsphere" },
+  { name: "idx_posicao_2dsphere" }
+)
+
+db.despachos.find({
+  posicao: {
+    $nearSphere: {
+      $geometry: {
+        type: "Point",
+        coordinates: [-51.1690, -23.3210]
+      },
+      $maxDistance: 350
+    }
+  }
+}).limit(12).explain("executionStats")
+
+3. Removendo índice:
+
+db.despachos.dropIndex("idx_a2_posicao_2dsphere")
+
+4. Explicação de cada etapa do plano
+
+Estágio geoespacial (2dsphere / GEO_NEAR_2DSPHERE): olha o mapa/índice em posicao para achar quem está a até 300 metros do ponto do incidente e já coloca do mais perto para o mais longe.
+
+FETCH: pega o documento completo de cada posição encontrada para mostrar os dados da movimentação.
+
+LIMIT: para assim que entregar no máximo 12 resultados.
+
 
 
 
