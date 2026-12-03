@@ -207,3 +207,158 @@ Ao remover _id: 0, a consulta deixa de ser coberta pelo índice. No explain("exe
 
 Pois No MongoDB, o campo _id é retornado por padrão em toda consulta, a menos que seja explicitamente omitido (_id: 0). Como o índice { operacao: 1, patio: 1, vagao: 1 } armazena apenas esses três campos e não contém _id, o otimizador não consegue satisfazer a projeção { vagao: 1 } (que exige _id + vagao) somente lendo as chaves do índice, obrigando o servidor a buscar os documentos completos no disco/memória via FETCH.
 
+## B1
+
+1. Criar índice que beneficia o estágio $match inicial
+
+db.despachos.createIndex(
+  { carga: 1, registrado_em: 1, patio: 1, peso_kg: 1 },
+  { name: "idx_b1_match_agregacao" }
+)
+
+2. Rodar o pipeline da B1
+
+db.despachos.aggregate([
+  {
+    $match: {
+      carga: "Combustivel",
+      registrado_em: { $gte: ISODate("2026-04-01T00:00:00Z") }
+    }
+  },
+  {
+    $group: {
+      _id: "$patio",
+      total_despachos: { $sum: 1 },
+      peso_total: { $sum: "$peso_kg" },
+      peso_medio: { $avg: "$peso_kg" },
+      menor_peso: { $min: "$peso_kg" }
+    }
+  },
+  { $sort: { peso_total: -1 } },
+  { $limit: 3 },
+  {
+    $project: {
+      _id: 0,
+      patio: "$_id",
+      total_despachos: 1,
+      peso_total: 1,
+      peso_medio: 1,
+      menor_peso: 1
+    }
+  }
+])
+
+3. Comprovar quantos documentos entraram no $group com explain("executionStats")
+
+db.despachos.explain("executionStats").aggregate([
+  {
+    $match: {
+      carga: "Combustivel",
+      registrado_em: { $gte: ISODate("2026-04-01T00:00:00Z") }
+    }
+  },
+  {
+    $group: {
+      _id: "$patio",
+      total_despachos: { $sum: 1 },
+      peso_total: { $sum: "$peso_kg" },
+      peso_medio: { $avg: "$peso_kg" },
+      menor_peso: { $min: "$peso_kg" }
+    }
+  },
+  { $sort: { peso_total: -1 } },
+  { $limit: 3 },
+  {
+    $project: {
+      _id: 0,
+      patio: "$_id",
+      total_despachos: 1,
+      peso_total: 1,
+      peso_medio: 1,
+      menor_peso: 1
+    }
+  }
+])
+
+## B2
+
+db.despachos.aggregate([
+  { $project: { patio: 1, carga: 1 } },
+  {
+    $group: {
+      _id: { patio: "$patio", carga: "$carga" },
+      peso_soma: { $sum: "peso_kg" },
+      qtd: { $sum: 1 }
+    }
+  },
+  { $limit: 3 },
+  { $sort: { peso_soma: -1 } },
+  { $match: { "_id.carga": CARGA_ALVO } }
+])
+
+4. Pipeline Corregido:
+
+db.despachos.aggregate([
+  {
+    $match: {
+      carga: CARGA_ALVO
+    }
+  },
+  {
+    $group: {
+      _id: "$patio",
+      peso_soma: { $sum: "$peso_kg" },
+      qtd: { $sum: 1 }
+    }
+  },
+  {
+    $sort: {
+      peso_soma: -1
+    }
+  },
+  {
+    $limit: 3
+  },
+  {
+    $project: {
+      _id: 0,
+      patio: "$_id",
+      peso_soma: 1,
+      qtd: 1
+    }
+  }
+])
+
+### b)
+
+> Resposta
+
+Jogou o peso fora antes de somar (Erro de lógica — resultado errado): O código começa escolhendo só os campos patio e carga e descarta o peso_kg. Na hora de somar, o peso já sumiu.
+
+Escreveu o nome do campo errado na soma (Erro de lógica — resultado errado): Faltou o sinal $ em "peso_kg". Sem o $, o banco entende que é só uma palavra escrita, não um número, e a soma dá sempre 0.
+
+Cortou a lista antes de ordenar (Erro de lógica — resultado errado): O código pega os 3 primeiros resultados ($limit: 3) antes de organizar do maior para o menor ($sort). Ou seja, ele pega 3 qualquer e só depois ordena, em vez de pegar os 3 maiores de verdade.
+
+Filtrou "Combustivel" só no final (Erro de desempenho — fica lento e pode dar resultado incompleto): O banco lê e soma tudo de todos os tipos de carga para só no fim filtrar "Combustivel". Além de gastar tempo à toa, como já cortou para 3 antes, pode sobrar menos de 3 pátios (ou nenhum).
+
+Agrupou por duas coisas sem necessidade (Erro de desempenho): Depois de filtrar só "Combustivel", não precisa agrupar por pátio e carga juntos — basta agrupar só por pátio.
+
+### c)
+
+> Resposta
+
+Filtra primeiro: Logo no começo, separa apenas os registros de "Combustivel", ignorando o resto.
+
+Mantém o peso: Tira aquela primeira etapa que apagava o peso_kg.
+
+Soma do jeito certo: Coloca o $ em "$peso_kg" para o banco somar os valores reais de peso.
+
+Agrupa só por pátio: Soma os pesos por cada pátio (_id: "$patio").
+
+Ordena antes de cortar: Primeiro coloca do maior peso para o menor ($sort) e só depois pega os 3 primeiros ($limit: 3).
+
+### d) 
+
+> Resposta:
+
+Quando colocamos o filtro de "Combustivel" logo no início, o banco vai direto ao ponto usando um índice (como um índice de livro) em vez de ler a base inteira página por página. Isso faz o processador (CPU) trabalhar muito menos. Como chega bem menos dado para somar e organizar, o programa ocupa bem menos espaço na memória (RAM) e entrega a resposta muito mais rápido.
