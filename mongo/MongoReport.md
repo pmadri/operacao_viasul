@@ -174,4 +174,36 @@ db.telemtria.dropIndex("idx_a3_ttl_coletado_em")
 
 ## A4
 
+1. Criar o índice que cobre a consulta
+
+db.despachos.createIndex(
+  { operacao: 1, patio: 1, vagao: 1 },
+  { name: "idx_a4_coberta" }
+)
+
+2. Rodar a consulta com _id: 0 e explain("executionStats")
+
+db.despachos.find(
+  { operacao: "triagem", patio: "P5" },
+  { _id: 0, vagao: 1 }
+).explain("executionStats")
+
+3. Remover _id: 0 da projeção e rodar o explain("executionStats") novamente
+
+db.despachos.find(
+  { operacao: "triagem", patio: "P5" },
+  { vagao: 1 }
+).explain("executionStats")
+
+4. Limpeza ao concluir a A4
+
+db.despachos.dropIndex("idx_a4_coberta")
+
+5. Explicação
+
+> Resposta:
+
+Ao remover _id: 0, a consulta deixa de ser coberta pelo índice. No explain("executionStats"), aparece o estágio FETCH acima do IXSCAN, a projeção muda de PROJECTION_COVERED para PROJECTION_SIMPLE e o contador totalDocsExamined deixa de ser 0, passando a refletir a leitura dos documentos na coleção.
+
+Pois No MongoDB, o campo _id é retornado por padrão em toda consulta, a menos que seja explicitamente omitido (_id: 0). Como o índice { operacao: 1, patio: 1, vagao: 1 } armazena apenas esses três campos e não contém _id, o otimizador não consegue satisfazer a projeção { vagao: 1 } (que exige _id + vagao) somente lendo as chaves do índice, obrigando o servidor a buscar os documentos completos no disco/memória via FETCH.
 
